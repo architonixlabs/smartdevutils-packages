@@ -117,12 +117,12 @@ describe('QueryStringConverterService.toJson', () => {
     const q = Array.from({ length: 50_000 }, (_, i) => `k${i}=v%20${i}&list[]=${i}`).join('&');
     const t = performance.now();
     const r = svc.toJson(q);
-    expect(performance.now() - t).toBeLessThan(2000);
+    expect(performance.now() - t).toBeLessThan(8000); // loose: catches quadratic, not CI coverage overhead
     expect(r.metadata?.['parameters']).toBe(100_000);
     const out = JSON.parse(r.output) as Record<string, unknown>;
     expect(out['k49999']).toBe('v 49999');
     expect((out['list'] as string[]).length).toBe(50_000);
-  });
+  }, 30000);
 });
 
 describe('QueryStringConverterService.toQuery', () => {

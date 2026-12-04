@@ -112,9 +112,9 @@ describe('text-extractor runner', () => {
     for (const kind of EXTRACT_KINDS) {
       const t = performance.now()
       extractText(text, kind)
-      expect(performance.now() - t, kind).toBeLessThan(1500)
+      expect(performance.now() - t, kind).toBeLessThan(4000) // loose: catches backtracking, not CI coverage overhead
     }
-  })
+  }, 60000)
 
   it('empty input, nothing found, custom mode', () => {
     expect(run('')).toEqual({ output: '', meta: { total: 0, unique: 0 } })

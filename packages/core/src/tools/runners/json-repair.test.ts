@@ -52,10 +52,11 @@ describe('JsonRepairService: valid JSON passes through', () => {
     expect(text.length).toBeGreaterThan(1_000_000);
     const t = performance.now();
     const r = svc.repair(text);
-    expect(performance.now() - t).toBeLessThan(3000);
+    // Generous: a quadratic pass over 1 MB would take minutes; coverage on a CI runner makes the linear one ~4 s.
+    expect(performance.now() - t).toBeLessThan(15000);
     expect(r.metadata?.['repairs']).toEqual([]);
     expect(JSON.parse(r.output)).toEqual(doc);
-  });
+  }, 30000);
 });
 
 describe('JsonRepairService: repairs', () => {
