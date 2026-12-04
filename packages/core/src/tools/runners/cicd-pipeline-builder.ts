@@ -31,6 +31,7 @@ export const runner = defineRunner(spec, (_input, { options }) => {
   if (imageName) config.imageName = imageName
   if (deployCommand) config.deployCommand = deployCommand
   if (branch) config.branch = branch
+  if (opt.bool(options.pinActions)) config.pinActions = true
   return { output: generateCicdPipeline(config) }
 })
 

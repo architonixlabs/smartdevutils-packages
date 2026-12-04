@@ -1,4 +1,8 @@
 import { dumpYaml } from './yaml';
+import { formatK8sFinding, validateK8sManifests, type K8sManifestFinding } from './k8s/manifest-validator';
+
+export { formatK8sFinding, validateK8sManifests };
+export type { K8sManifestFinding, K8sManifestResult, K8sSeverity } from './k8s/manifest-validator';
 
 export interface CicdConfig {
   language: 'node' | 'python' | 'go' | 'java' | 'dotnet' | 'rust';
@@ -10,6 +14,8 @@ export interface CicdConfig {
   deployCommand?: string;
   /** Branch that triggers CI and gates deploy (default "main"). */
   branch?: string;
+  /** GitHub Actions: reference actions by full commit SHA (version kept as a comment). Default false. */
+  pinActions?: boolean;
 }
 
 export interface DockerImageResult {
@@ -29,6 +35,8 @@ export interface LogEntry {
 export interface K8sValidationResult {
   errors: string[];
   warnings: string[];
+  /** The same findings with severity, path and line. */
+  findings: K8sManifestFinding[];
 }
 
 type CicdLanguage = CicdConfig['language'];
@@ -88,9 +96,37 @@ const AZURE_SETUP: Record<CicdLanguage, Record<string, unknown>> = {
 const DEFAULT_DEPLOY_CMD = 'echo "Placeholder: replace with your deploy command (CicdConfig.deployCommand)"';
 
 /**
+ * Commit SHAs of the actions the GitHub Actions output uses, checked with
+ * `gh api repos/actions/<name>/git/ref/tags/<tag>` on 2026-12-04; `version` is the release that SHA is.
+ * dtolnay/rust-toolchain@stable is a branch, not a release, so it is never pinned.
+ */
+export const PINNED_ACTIONS: Record<string, { sha: string; version: string }> = {
+  'actions/checkout@v4': { sha: '11d5960a326750d5838078e36cf38b85af677262', version: 'v4.4.0' },
+  'actions/setup-node@v4': { sha: '49933ea5288caeca8642d1e84afbd3f7d6820020', version: 'v4.4.0' },
+  'actions/setup-python@v5': { sha: 'a26af69be951a213d495a4c3e4e4022e16d87065', version: 'v5.6.0' },
+  'actions/setup-go@v5': { sha: '40f1582b2485089dde7abd97c1529aa768e1baff', version: 'v5.6.0' },
+  'actions/setup-java@v4': { sha: 'cf277c60eb25467037889841efdb72551f06f6c3', version: 'v4.9.1' },
+  'actions/setup-dotnet@v4': { sha: '67a3573c9a986a3f9c594539f4ab511d57bb3ce9', version: 'v4.3.1' },
+};
+
+/** Replaces `uses: owner/repo@tag` lines for the actions in PINNED_ACTIONS with `uses: owner/repo@<sha> # <version>`. */
+export function pinGithubActions(yaml: string): string {
+  return yaml.replace(/^(\s*(?:-\s+)?uses:\s+)(\S+)\s*$/gm, (line, head: string, ref: string) => {
+    const pin = PINNED_ACTIONS[ref];
+    return pin ? `${head}${ref.slice(0, ref.indexOf('@'))}@${pin.sha} # ${pin.version}` : line;
+  });
+}
+
+const CHECKOUT = { uses: 'actions/checkout@v4', with: { 'persist-credentials': false } };
+
+/**
  * Generates a CI pipeline as YAML (serialised with js-yaml, so the output always parses).
  * install/lint/test/build run in canonical order in one build job; docker builds an image tagged
  * with the commit SHA; deploy runs as a separate job/step gated on `branch` (default "main").
+ * GitHub Actions output is hardened: a read-only token (`permissions: contents: read`), a concurrency group that
+ * cancels superseded pull request runs, checkout without persisted credentials, and `environment: production` on
+ * the deploy job; `pinActions` references actions by commit SHA. GitLab CI's deploy job gets
+ * `environment: production` and `resource_group: production`.
  */
 export function generateCicdPipeline(config: CicdConfig): string {
   const lang = config.language;
@@ -107,7 +143,7 @@ export function generateCicdPipeline(config: CicdConfig): string {
 
   if (config.platform === 'github-actions') {
     const steps: Record<string, unknown>[] = [
-      { uses: 'actions/checkout@v4' },
+      CHECKOUT,
       GITHUB_SETUP[lang],
       ...buildSteps.map(s => ({ name: s.name, run: s.cmd })),
     ];
@@ -117,11 +153,22 @@ export function generateCicdPipeline(config: CicdConfig): string {
       jobs['deploy'] = {
         needs: 'build',
         if: `github.event_name == 'push' && github.ref == 'refs/heads/${branch}'`,
+        environment: 'production',
         'runs-on': 'ubuntu-latest',
-        steps: [{ uses: 'actions/checkout@v4' }, { name: 'Deploy', run: deployCmd }],
+        steps: [CHECKOUT, { name: 'Deploy', run: deployCmd }],
       };
     }
-    return dump({ name: 'CI', on: { push: { branches: [branch] }, pull_request: { branches: [branch] } }, jobs });
+    const out = dump({
+      name: 'CI',
+      on: { push: { branches: [branch] }, pull_request: { branches: [branch] } },
+      permissions: { contents: 'read' },
+      concurrency: {
+        group: '${{ github.workflow }}-${{ github.ref }}',
+        'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
+      },
+      jobs,
+    });
+    return config.pinActions ? pinGithubActions(out) : out;
   }
 
   if (config.platform === 'gitlab-ci') {
@@ -142,7 +189,10 @@ export function generateCicdPipeline(config: CicdConfig): string {
     if (deploy) {
       stages.push('deploy');
       const rule = config.branch ? `$CI_COMMIT_BRANCH == "${branch}"` : '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH';
-      jobs['deploy'] = { stage: 'deploy', image: GITLAB_IMAGES[lang], script: [deployCmd], rules: [{ if: rule }] };
+      jobs['deploy'] = {
+        stage: 'deploy', environment: 'production', resource_group: 'production',
+        image: GITLAB_IMAGES[lang], script: [deployCmd], rules: [{ if: rule }],
+      };
     }
     return dump({ stages, ...jobs });
   }
@@ -217,22 +267,17 @@ export function parseLogLines(text: string): LogEntry[] {
   });
 }
 
+/**
+ * Validates Kubernetes manifests (one or more YAML documents). Every document is parsed, so comments never satisfy
+ * a check. Reports required fields, field types, selector/template label mismatches, privileged and host-namespace
+ * pods, dangerous capabilities, hostPath and runtime-socket volumes, missing probes, requests and limits, and
+ * Service port problems. Each message ends with "(path, line N)" and starts with "Document N: " when there are
+ * several documents; `findings` has the same data as objects.
+ */
 export function validateK8sManifest(yamlText: string): K8sValidationResult {
-  const errors: string[] = [];
-  const warnings: string[] = [];
-  const text = yamlText;
-
-  if (!text.includes('apiVersion:')) { errors.push('Missing required field: apiVersion'); }
-  if (!text.includes('kind:')) { errors.push('Missing required field: kind'); }
-  if (!text.match(/metadata:\s*\n\s+name:/)) { warnings.push('metadata.name not found'); }
-  if (text.includes(':latest')) { warnings.push('Image uses :latest tag — pin to a specific version for reproducibility'); }
-  if (!text.includes('resources:')) { warnings.push('No resource limits defined — add resources.limits to prevent runaway containers'); }
-  if (!text.includes('readinessProbe:') && !text.includes('livenessProbe:')) {
-    warnings.push('No readinessProbe or livenessProbe defined');
-  }
-  if (!text.includes('securityContext:')) { warnings.push('No securityContext defined'); }
-  const replicasMatch = text.match(/replicas:\s*(\d+)/);
-  if (replicasMatch && parseInt(replicasMatch[1], 10) < 1) { errors.push('replicas must be >= 1'); }
-
-  return { errors, warnings };
+  const r = validateK8sManifests(yamlText);
+  if (r.error) return { errors: [r.error], warnings: [], findings: [] };
+  const multi = r.documents > 1;
+  const pick = (s: 'error' | 'warning') => r.findings.filter((f) => f.severity === s).map((f) => formatK8sFinding(f, multi));
+  return { errors: pick('error'), warnings: pick('warning'), findings: r.findings };
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateCicdPipeline, detectUnpinnedDockerImages, parseLogLines, validateK8sManifest } from './devops-tools';
+import { generateCicdPipeline, detectUnpinnedDockerImages, parseLogLines, validateK8sManifest, PINNED_ACTIONS, pinGithubActions } from './devops-tools';
 import { loadYaml } from './yaml';
 const yaml = { load: loadYaml };
 
@@ -51,7 +51,7 @@ describe('parseLogLines', () => {
 
 describe('validateK8sManifest', () => {
   it('passes valid Deployment manifest', () => {
-    const yaml = `apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: myapp\nspec:\n  replicas: 2\n  template:\n    spec:\n      containers:\n      - name: app\n        image: myapp:1.0.0\n        resources:\n          limits:\n            memory: 128Mi`;
+    const yaml = `apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: myapp\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: myapp\n  template:\n    metadata:\n      labels:\n        app: myapp\n    spec:\n      containers:\n      - name: app\n        image: myapp:1.0.0\n        resources:\n          limits:\n            memory: 128Mi`;
     const result = validateK8sManifest(yaml);
     expect(result.errors).toHaveLength(0);
   });
@@ -155,5 +155,68 @@ describe('generateCicdPipeline (1.2.0 fixes)', () => {
     expect(out).toContain('docker build -t myapp:');
     expect(out).toContain('./scripts/deploy.sh');
     expect(out).toContain('refs/heads/release');
+  });
+});
+
+describe('validateK8sManifest (parsed checks)', () => {
+  it('flags a privileged container, a string replica count and a selector mismatch that comments cannot hide', () => {
+    const yaml = [
+      'apiVersion: apps/v1', 'kind: Deployment', 'metadata:', '  name: web', 'spec:', '  replicas: "3"',
+      '  selector:', '    matchLabels:', '      app: web', '  template:', '    metadata:', '      labels:',
+      '        app: api', '    spec:', '      containers:', '        - name: web', '          image: nginx:1.27',
+      '          # resources:', '          # securityContext:', '          securityContext:', '            privileged: true',
+    ].join('\n');
+    const r = validateK8sManifest(yaml);
+    expect(r.errors).toEqual([
+      'spec.replicas "3" must be a whole number without quotes. (spec.replicas, line 6)',
+      'selector.matchLabels app: web does not match the pod template labels (app: api); the API server rejects it. (spec.selector.matchLabels.app, line 9)',
+      'Container "web" runs privileged: it can reach every device on the node and escape the container. (spec.template.spec.containers[0].securityContext.privileged, line 21)',
+    ]);
+    expect(r.findings.filter((f) => f.severity === 'error')).toHaveLength(3);
+    expect(r.warnings.some((w) => w.startsWith('Container "web" has no cpu or memory limit.'))).toBe(true);
+  });
+
+  it('reports empty input and YAML syntax errors as errors', () => {
+    expect(validateK8sManifest('').errors).toEqual(['Manifest is empty.']);
+    expect(validateK8sManifest('a: [').errors[0]).toMatch(/^YAML syntax error/);
+  });
+});
+
+describe('generateCicdPipeline (hardening)', () => {
+  const all = ['install', 'lint', 'test', 'build', 'docker', 'deploy'] as const;
+
+  it('GitHub Actions: read-only token, concurrency, credential-free checkout, production environment on deploy', () => {
+    const doc = yaml.load(generateCicdPipeline({ language: 'go', platform: 'github-actions', steps: [...all] })) as any;
+    expect(Object.keys(doc)).toEqual(['name', 'on', 'permissions', 'concurrency', 'jobs']);
+    expect(doc.permissions).toEqual({ contents: 'read' });
+    expect(doc.concurrency).toEqual({
+      group: '${{ github.workflow }}-${{ github.ref }}',
+      'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
+    });
+    expect(doc.jobs.deploy.environment).toBe('production');
+    expect(doc.jobs.build.environment).toBeUndefined();
+    for (const job of Object.values(doc.jobs) as any[]) {
+      expect(job.steps[0]).toEqual({ uses: 'actions/checkout@v4', with: { 'persist-credentials': false } });
+    }
+  });
+
+  it('pinActions references every known action by full SHA with the version as a comment', () => {
+    for (const language of ['node', 'python', 'go', 'java', 'dotnet', 'rust'] as const) {
+      const out = generateCicdPipeline({ language, platform: 'github-actions', steps: ['install', 'deploy'], pinActions: true });
+      for (const u of out.match(/uses: .*/g) ?? []) {
+        if (u.includes('dtolnay/')) expect(u).toBe('uses: dtolnay/rust-toolchain@stable');
+        else expect(u).toMatch(/^uses: actions\/[a-z-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
+      }
+      expect(() => yaml.load(out)).not.toThrow();
+    }
+    const out = generateCicdPipeline({ language: 'node', platform: 'github-actions', steps: ['install'], pinActions: true });
+    expect(out).toContain(`uses: actions/checkout@${PINNED_ACTIONS['actions/checkout@v4'].sha} # v4.4.0`);
+    expect(pinGithubActions('  - uses: someone/thing@v1\n')).toBe('  - uses: someone/thing@v1\n');
+  });
+
+  it('GitLab CI: deploy job gets the production environment and a resource group', () => {
+    const doc = yaml.load(generateCicdPipeline({ language: 'python', platform: 'gitlab-ci', steps: [...all] })) as any;
+    expect(doc.deploy).toMatchObject({ stage: 'deploy', environment: 'production', resource_group: 'production' });
+    expect(doc.build.environment).toBeUndefined();
   });
 });
