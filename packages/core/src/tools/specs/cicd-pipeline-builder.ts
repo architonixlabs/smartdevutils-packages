@@ -42,6 +42,13 @@ export const spec: ToolSpec = {
       default: ['install', 'test'],
       description: 'Any of install, test, lint, build, docker, deploy (an array, or a comma-separated string).',
     },
+    {
+      key: 'pinActions',
+      label: 'Pin actions to commit SHAs',
+      type: 'boolean',
+      default: false,
+      description: 'GitHub Actions only: reference each action by its full commit SHA, with the version as a comment.',
+    },
     { key: 'imageName', label: 'Docker image name (runner-only)', type: 'text', default: undefined },
     { key: 'deployCommand', label: 'Deploy command (runner-only)', type: 'text', default: undefined },
     { key: 'branch', label: 'Branch (runner-only)', type: 'text', default: undefined },

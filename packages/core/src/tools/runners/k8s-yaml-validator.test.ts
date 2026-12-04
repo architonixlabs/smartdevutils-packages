@@ -73,11 +73,11 @@ describe('k8s-yaml-validator runner', () => {
   it('prefixes findings per document and rejects negative replicas', () => {
     const text = `${CONFIGMAP}\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: x\nspec:\n  replicas: -1\n`
     const r = checkK8sManifest(text)
-    expect(r.errors).toContain('Document 2: spec.replicas must be >= 0')
+    expect(r.errors).toContain('Document 2: spec.replicas must be >= 0 (spec.replicas, line 15)')
   })
 
   it('reports a non-mapping document', () => {
-    expect(checkK8sManifest('- a\n- b').errors).toEqual(['expected a mapping with apiVersion/kind, got a list'])
+    expect(checkK8sManifest('- a\n- b').errors).toEqual(['Expected a mapping with apiVersion/kind, got a list.'])
   })
 
   it('gives empty output for blank input', () => {

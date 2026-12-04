@@ -1,5 +1,5 @@
 // Mirrors the website's CicdPipelineBuilderComponent.generate(). It builds from options only.
-import { generateCicdPipeline, type CicdConfig } from '../../devops-tools'
+import { generateCicdPipeline, type CicdConfig } from '../../devops-tools-base'
 import { defineRunner, opt } from '../define'
 import { spec } from '../specs/cicd-pipeline-builder'
 
@@ -31,6 +31,7 @@ export const runner = defineRunner(spec, (_input, { options }) => {
   if (imageName) config.imageName = imageName
   if (deployCommand) config.deployCommand = deployCommand
   if (branch) config.branch = branch
+  if (opt.bool(options.pinActions)) config.pinActions = true
   return { output: generateCicdPipeline(config) }
 })
 

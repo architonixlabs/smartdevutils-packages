@@ -1,6 +1,6 @@
 // Mirrors the website's DockerTagCheckerComponent.analyse(). The website shows a table and has no output
 // panel, so `output` here is a plain-text version of that table and `meta.results` holds the rows.
-import { detectUnpinnedDockerImages, type DockerImageResult } from '../../devops-tools'
+import { detectUnpinnedDockerImages, type DockerImageResult } from '../../devops-tools-base'
 import { defineRunner } from '../define'
 import { spec } from '../specs/docker-tag-checker'
 

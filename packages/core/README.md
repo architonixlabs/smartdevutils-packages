@@ -104,7 +104,7 @@ Every runner follows the same rules:
 
 Other exports: `TOOL_SPECS`, `RUNNABLE_TOOL_IDS`, `getToolSpec(idOrSlug)`, `hasRunner(idOrSlug)`, `runTool()` and `defineRunner()` (for writing your own runner with the same rules).
 
-### Runnable tools today (20)
+### Runnable tools today (49)
 
 | Tool id | Modes | Options | Input | Output |
 |---|---|---|---|---|
@@ -128,8 +128,37 @@ Other exports: `TOOL_SPECS`, `RUNNABLE_TOOL_IDS`, `getToolSpec(idOrSlug)`, `hasR
 | `sprint-velocity` | none | none (numbers as input) | text | report |
 | `boundary-value-analyzer` | none | `fieldName`, `fieldType`, `min`, `max` | none | report |
 | `performance-sla-checker` | none | `p50Target`, `p95Target`, `p99Target` | text | report |
+| `csv-markdown-table` | `csv-to-md`, `md-to-csv` | none | csv | text |
+| `curl-fetch-converter` | `curl-to-fetch`, `curl-to-python`, `curl-to-go`, `curl-to-axios`, `curl-to-csharp`, `curl-to-php`, `fetch-to-curl` | `asyncAwait` | text | text |
+| `docker-run-to-compose` | `run-to-compose`, `compose-to-run` | none | text | text |
+| `epoch-converter` | `to-date`, `to-epoch`, `bulk` | `timeZone` | text | text |
+| `html-encoder-decoder` | `encode`, `decode`, `reference` | `entityStyle` (named, decimal, hex), `scope` (unsafe, all, unicode), `attributeSafe` | text | text |
+| `html-formatter` | `format`, `minify` | `indent` (2, 4, tab), `wrap`, `removeComments`, `conservative` | text | text |
+| `html-markdown-converter` | `html-to-md`, `md-to-html` | none | text | text |
+| `ioc-defang-refang` | `defang`, `refang`, `extract` | none | text | text |
+| `json-csv-converter` | `json-to-csv`, `csv-to-json` | `flattenNested`, `delimiter` (comma, semicolon, tab, pipe), `quoteChar` (double or single quote), `noHeaders` | text | text |
+| `json-repair` | `repair` | `indent` (2, 4, tab) | text | text |
+| `json-to-typescript` | `interface`, `type` | `rootName` | json | text |
+| `jwt-decoder` | `payload`, `full` | none | text | text |
+| `k8s-secret-codec` | `decode`, `encode` | none | yaml | text |
+| `line-sorter-deduplicator` | `alpha-asc`, `alpha-desc`, `length-asc`, `length-desc`, `reverse`, `dedupe`, `remove-blanks`, `shuffle`, `natural`, `seeded-shuffle` | `trimBeforeSort`, `caseInsensitive`, `seed` | text | text |
+| `log-redactor` | `mask`, `pseudonymize` | none | log | text |
+| `logfmt-to-json` | `to-json`, `to-csv`, `from-json` | `asArray`, `convertTypes`, `detectPrefix` | log | text |
+| `multi-layer-decoder` | `auto`, `one` | none | text | text |
+| `ndjson-formatter` | `validate`, `format`, `to-array`, `from-array` | none | text | text |
+| `query-string-converter` | `to-json`, `to-query` | `nested`, `plusAsSpace`, `arrayStyle` (repeat, brackets, comma), `rawBrackets`, `spaceAsPlus`, `questionMark` | text | text |
+| `secret-scanner` | none | none | text | report |
+| `sql-formatter` | `format`, `minify` | `dialect` (sql, postgresql, mysql, sqlite, tsql, plsql), `keywordCase` (upper, lower, preserve), `commaPosition` (after, before) | sql | text |
+| `string-escape-unescape` | `escape`, `unescape` | `lang` (json, js, python, java, csharp, sql, regex) | text | text |
+| `text-case-converter` | `uppercase`, `lowercase`, `titlecase`, `camelcase`, `pascalcase`, `snakecase`, `kebabcase` | none | text | text |
+| `text-cleaner` | `clean` | none | text | text |
+| `text-extractor` | `emails`, `urls`, `ipv4`, `ipv6`, `domains`, `phones`, `tags`, `numbers`, `uuids`, `dates`, `colors`, `custom` | `unique`, `sort` | text | text |
+| `timestamp-converter` | `todate`, `totimestamp` | `readAs` (auto, unix-s, unix-ms, unix-us, unix-ns, excel, dotnet-ticks, filetime, webkit, cocoa, snowflake-twitter, snowflake-discord, ulid, uuid, objectid, ksuid), `timeZone`, `now` | text | report |
+| `word-frequency` | none | `stopWords` | text | report |
+| `xml-formatter` | `format`, `minify`, `xml-to-json`, `json-to-xml` | none | text | text |
+| `yaml-formatter` | `format`, `validate`, `yaml-to-json`, `json-to-yaml` | none | yaml | text |
 
-The other website tools do not have runners yet. They are added in batches, and their logic moves from the website into core as they are.
+The other website tools do not have runners yet. They are added in batches as their logic moves from the website into core. A few runners offer fewer modes than the tool page (modes that need a UI), and `jwt-decoder` has `payload` and `full` so a chain gets one output.
 
 ### Tool catalog: `@smartdevutils/core/tools/catalog`
 
