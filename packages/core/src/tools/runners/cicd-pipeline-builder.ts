@@ -1,5 +1,5 @@
 // Mirrors the website's CicdPipelineBuilderComponent.generate(). It builds from options only.
-import { generateCicdPipeline, type CicdConfig } from '../../devops-tools'
+import { generateCicdPipeline, type CicdConfig } from '../../devops-tools-base'
 import { defineRunner, opt } from '../define'
 import { spec } from '../specs/cicd-pipeline-builder'
 

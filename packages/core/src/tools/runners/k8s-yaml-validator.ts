@@ -1,6 +1,6 @@
 // Mirrors the website's K8sYamlValidatorComponent.check(). The website shows error and warning lists
 // (no output panel), so `output` is a plain-text version of them; `meta` adds the resource-map diagram.
-import { validateK8sManifest } from '../../devops-tools'
+import { validateK8sManifest } from '../../k8s/validate'
 import { k8sToMermaid } from '../../diagrams/k8s-resource-map'
 import { defineRunner } from '../define'
 import { spec } from '../specs/k8s-yaml-validator'

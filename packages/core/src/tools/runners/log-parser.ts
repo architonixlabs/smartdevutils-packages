@@ -1,6 +1,6 @@
 // Mirrors the website's LogParserComponent (parse(), enrich() and the level filter).
 // The website shows a table, not an output panel, so `output` is the same table as tab-separated text.
-import { parseLogLines, type LogEntry } from '../../devops-tools'
+import { parseLogLines, type LogEntry } from '../../devops-tools-base'
 import { defineRunner, opt } from '../define'
 import { spec } from '../specs/log-parser'
 
