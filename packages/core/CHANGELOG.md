@@ -1,5 +1,21 @@
 # Changelog — @smartdevutils/core
 
+## 1.4.0
+
+### Minor Changes
+
+- - `validateK8sManifest` parses every YAML document instead of searching the text, so a comment such as `# resources:` no longer satisfies a check. It now reports privileged containers, host namespaces, dangerous capabilities, runtime-socket and hostPath volumes, root users, missing probes, requests and limits, string or negative replicas, non-string label values, selector/template label mismatches and Service port problems. Messages end with `(path, line N)`, and the result gains `findings` (severity, path, line). `validateK8sManifests` and `formatK8sFinding` are exported too. The `k8s-yaml-validator` runner uses it.
+  - `generateCicdPipeline` hardens its output. GitHub Actions: `permissions: contents: read`, a `concurrency` group that cancels superseded pull request runs, checkout with `persist-credentials: false`, and `environment: production` on the deploy job. GitLab CI: `environment: production` and `resource_group: production` on the deploy job. The new `pinActions` option (also on the `cicd-pipeline-builder` runner) references the actions by full commit SHA with the version as a comment (`PINNED_ACTIONS`, `pinGithubActions`).
+- 29 more tool runners in `@smartdevutils/core/tools` (49 in all), ported from the website so they give the website's output for the same input, mode and options:
+
+  - Data: `yaml-formatter`, `json-to-typescript`, `json-csv-converter`, `json-repair`, `ndjson-formatter`, `query-string-converter`.
+  - Text: `text-case-converter`, `line-sorter-deduplicator`, `text-cleaner`, `text-extractor`, `word-frequency`, `string-escape-unescape`.
+  - Security and DevOps: `jwt-decoder`, `secret-scanner`, `log-redactor`, `ioc-defang-refang`, `k8s-secret-codec`, `docker-run-to-compose`.
+  - Formats and time: `epoch-converter`, `timestamp-converter` (.NET ticks, FILETIME, WebKit, Cocoa, Excel, snowflakes, ULID, UUID v1/v6/v7, ObjectId, KSUID), `csv-markdown-table`, `logfmt-to-json`, `html-markdown-converter`, `curl-fetch-converter` (cURL to fetch, Python, Go, axios, C#, PHP and back).
+  - Formatters and decoders: `sql-formatter`, `html-formatter`, `xml-formatter`, `html-encoder-decoder`, `multi-layer-decoder`.
+
+  None needs a DOM: HTML-to-Markdown and HTML entity decoding have DOM-free implementations, and gzip layers use `DecompressionStream` (Node 18+ and browsers). The tool catalog is regenerated from the website (216 tools). `@smartdevutils/recipes` can now run more of the built-in recipes headless.
+
 ## 1.3.1
 
 ### Patch Changes
