@@ -1,5 +1,16 @@
 # @smartdevutils/angular
 
+## 1.4.0
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @smartdevutils/core@1.4.0
+  - @smartdevutils/browser@1.4.0
+  - @smartdevutils/recipes@1.4.0
+  - @smartdevutils/theme@1.4.0
+
 ## 1.3.1
 
 ### Patch Changes
