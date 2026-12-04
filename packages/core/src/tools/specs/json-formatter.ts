@@ -3,7 +3,7 @@ import type { ToolSpec } from '../types'
 export const spec: ToolSpec = {
   id: 'json-formatter',
   slug: 'json-formatter-validator-minifier-beautifier',
-  name: 'JSON Formatter Validator Minifier Beautifier',
+  name: 'JSON Formatter & Validator',
   category: 'formatter-minifier',
   toolType: 'bidirectional',
   modes: [

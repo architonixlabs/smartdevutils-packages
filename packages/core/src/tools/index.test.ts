@@ -5,6 +5,11 @@ import { findToolById, findToolBySlug, TOOL_CATALOG } from './catalog-entry'
 import { getToolSpec, hasRunner, loadRunner, RUNNABLE_TOOL_IDS, runTool, TOOL_SPECS } from './index'
 import { RUNNER_LOADERS } from './loaders'
 
+/** Modes a runner has that its tool page does not: the page shows both at once, a chain needs one output. */
+const HEADLESS_ONLY_MODES: Record<string, readonly string[]> = {
+  'jwt-decoder': ['payload', 'full'],
+}
+
 describe('tool registry', () => {
   it('has one loader per spec and no duplicates', () => {
     expect(new Set(RUNNABLE_TOOL_IDS).size).toBe(TOOL_SPECS.length)
@@ -26,8 +31,14 @@ describe('tool registry', () => {
       expect(spec.name, spec.id).toBe(entry!.name)
       expect(spec.category, spec.id).toBe(entry!.category)
       expect(spec.toolType, spec.id).toBe(entry!.toolType)
-      expect(spec.modes.map((m) => m.id), spec.id).toEqual(entry!.modes.map((m) => m.id))
-      if (spec.modes.length) expect(spec.defaultMode, spec.id).toBe(entry!.modes[0].id)
+      // A runner may offer fewer modes than the tool page (modes that need a UI, a network or a DOM), in the page's
+      // order, plus a few modes that exist only for chaining (HEADLESS_ONLY_MODES).
+      const extra = HEADLESS_ONLY_MODES[spec.id] ?? []
+      const pageModes = entry!.modes.map((m) => m.id)
+      const ids = spec.modes.map((m) => m.id).filter((m) => !extra.includes(m))
+      expect(ids, spec.id).toEqual(pageModes.filter((m) => ids.includes(m)))
+      if (spec.modes.length) expect(spec.defaultMode, spec.id).toBe(spec.modes[0].id)
+      if (ids.length) expect(spec.defaultMode, spec.id).toBe(pageModes.find((m) => ids.includes(m)))
     }
   })
 
